@@ -312,6 +312,17 @@ CRAWL_LANGUAGES="0: 1:/en"
 CRAWL_OLD_DIR=../old-site
 ```
 
+The old site is fetched from inside its own web container: through DDEV when its folder has a
+`.ddev/config.yaml`, otherwise through Docker Compose (`CRAWL_OLD_SERVICE`, `CRAWL_OLD_BASE`,
+`CRAWL_OLD_HOST` in `config.sh`). It must be running.
+
+A project with several sites runs the crawl once per site, with the root page and the URL
+prefix of each one given on the command line:
+
+```sh
+CRAWL_ROOT_PAGE=25 CRAWL_LANGUAGES="0:/intranet" ./migration/tools/crawl.sh var/crawl/run1-intranet
+```
+
 Then:
 
 ```sh
@@ -397,6 +408,21 @@ which way the project goes and set `MIGRATION_FILES` in `migration/config.sh`:
   question of section 3, and enable it only in the `Development` context. Turn it off for a
   comparison crawl when the old site has no files, or the image counts differ.
 
+  Configuration, in `config/system/additional.php`, for the storage with uid 1. Each resource
+  needs its `configuration` key, even empty: without it filefill throws a `TypeError`.
+  `imagebuilder` generates the images locally. `placehold` asks an external service for them.
+  ```php
+  if (\TYPO3\CMS\Core\Core\Environment::getContext()->isDevelopment()) {
+      $GLOBALS['TYPO3_CONF_VARS']['EXTCONF']['filefill']['storages'][1] = [
+          ['identifier' => 'imagebuilder', 'configuration' => []],
+          ['identifier' => 'static', 'configuration' => ['*' => 'Placeholder file (filefill).']],
+      ];
+  }
+  ```
+  When the old site has no files either, ask whether filefill may be installed there too: it
+  is a change to the old site, so it is the project owner's decision. With the same
+  configuration on both sites the image counts compare equal.
+
 ### Definition of done
 
 ```sh
@@ -431,6 +457,27 @@ Prerequisites to settle beforehand:
 - **`ConfigurationChangedException: Configuration updated, reload needed`** at every run is
   not about the configuration: a wizard threw in its constructor. An empty
   `cTypeToListTypeMappingArray` does this.
+- **The first run rewrites `config/system/settings.php`.** The core removes the options that no
+  longer exist and writes the file back with every value resolved: a `getenv()` call written
+  in that file becomes the literal value of the machine the command ran on. Read the diff of
+  the file after the first `tmupgrade:run`, restore such calls (or move them to
+  `additional.php`) and commit the result.
+- **A schema update that fails half-way leaves the tables half changed** (a primary key
+  dropped, its replacement not added). A script of `before-updateschema/` must test what is
+  really there, not assume the state of a fresh import.
+- **A class removed from a package stays in the dependency-injection cache.** After deleting
+  or renaming a class: `rm -rf var/cache/*`. The same goes the other way: a console that
+  starts from a warm cache may not start from an empty one, so test it after clearing.
+- **Rector's constructor injection breaks classes created with `makeInstance()`** (user
+  functions, hooks, eID scripts) when the package declares its services `public: false`.
+  Declare them public, or skip `GeneralUtilityMakeInstanceToConstructorPropertyRector`.
+- **Fractor rewrites whole files for whitespace**, and converts old TypoScript conditions
+  (`[PIDinRootline = …]`, `[globalVar = …]`) that have matched nothing since TYPO3 10 into
+  ones that match. When the site must render as before, keep only the changes a rule made
+  and leave such conditions alone.
+- **TYPO3 14: a method called from TypoScript** (`userFunc`, `preUserFunc`, `postUserFunc`)
+  must carry `#[\TYPO3\CMS\Core\Attribute\AsAllowedCallable]`, and `$GLOBALS['TSFE']` and the
+  core `AbstractPlugin` are gone. Rector does not port these.
 - **Wizards of older versions that break on the newest core.** Exclude them, and write down
   what is then not converted. Met on TYPO3 14: `argon2iPasswordHashes` (interactive reminder
   only), `shortcutRecordsMigration` (backend bookmarks), `sysLogChannel` (channel of old log

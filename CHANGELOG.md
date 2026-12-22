@@ -7,10 +7,15 @@ All notable changes to this extension will be documented in this file.
 - `migration/`: `rehearse.sh`, `import-db.sh`, `verify.sh`, `checklist.sh`, `lib.sh`, `config.sh`, `CLAUDE.md`, the `after-wizards/` and `verify/` folders, `examples/`, and `tools/` (`crawl.sh`, `crawl-compare.py`, `page-diff.py`, `anonymize-dump.sh`).
 
 ### Changed
+- `migration/tools/crawl.sh` fetches an old site that runs under Docker Compose as well as under DDEV (`CRAWL_OLD_SERVICE`, `CRAWL_OLD_BASE`, `CRAWL_OLD_HOST`).
+- `migration/config.sh`: `CRAWL_ROOT_PAGE` and `CRAWL_LANGUAGES` keep a value given on the command line, to crawl a project with several sites.
+- `MIGRATION.md`: filefill configuration, several sites, old site under Docker Compose, and the traps met on a 12.4 to 14.3 migration.
 - `migration/run.sh` runs the commands in the project's container (Docker Compose or DDEV), stops at the first failing step, can resume with `MIGRATION_FROM_STEP`, and no longer installs and removes the package unless `MIGRATION_MANAGE_PACKAGE=1`.
 
 ### Fixed
 - `services/configure.sh` copied the template to `migration/migration/`.
+- `tmupgrade:run` stopped on TYPO3 14 with "Configuration updated, reload needed": the retry loop caught the exception of EXT:install, while TYPO3 14 throws the one of the core namespace. Both are caught.
+- `a9f/typo3-fractor` 0.5 fails with `sebastian/diff` 9 (`UnifiedDiffOutputBuilder` not found): that version is declared as a conflict.
 
 ## [13.4.10] - 2025-10-21
 ### Added

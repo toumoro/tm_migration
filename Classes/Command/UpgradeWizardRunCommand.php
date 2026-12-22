@@ -21,12 +21,13 @@ use TYPO3\CMS\Core\Command\Exception\WizardNotFoundException;
 use TYPO3\CMS\Core\Configuration\Exception\SettingsWriteException;
 use TYPO3\CMS\Core\Core\Bootstrap;
 use TYPO3\CMS\Core\Service\DatabaseUpgradeWizardsService;
+use TYPO3\CMS\Core\Service\Exception\ConfigurationChangedException;
 use TYPO3\CMS\Core\Service\Exception\SilentConfigurationUpgradeReadonlyException;
 use TYPO3\CMS\Core\Service\SilentConfigurationUpgradeService;
 use TYPO3\CMS\Core\Service\UpgradeWizardsService;
 use TYPO3\CMS\Core\Upgrades\PrerequisiteCollection;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Install\Service\Exception\ConfigurationChangedException;
+use TYPO3\CMS\Install\Service\Exception\ConfigurationChangedException as LegacyConfigurationChangedException;
 use TYPO3\CMS\Install\Service\LateBootService;
 
 /**
@@ -84,7 +85,9 @@ final class UpgradeWizardRunCommand extends Command
             try {
                 $this->configurationUpgradeService->execute();
                 $success = true;
-            } catch (ConfigurationChangedException) {
+            } catch (ConfigurationChangedException|LegacyConfigurationChangedException) {
+                // TYPO3 14 throws the exception of the core namespace, earlier versions the one of
+                // EXT:install. Catching a class that does not exist is harmless.
                 // Due to the fact that single silent upgrade tasks emits and stops the upgrade chain, we need to
                 // handle this as not successful and continue processing the upgrade chain. Therefore, the loop.
                 $success = false;

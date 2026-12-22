@@ -5,8 +5,8 @@
 #
 # The list of pages comes from the migrated database: every visible standard page under
 # CRAWL_ROOT_PAGE, in each language of CRAWL_LANGUAGES (see config.sh).
-# The new site is fetched from inside its PHP container, by slug. The old site (a DDEV project,
-# CRAWL_OLD_DIR) is fetched from inside its web container, by default by page uid and language
+# The new site is fetched from inside its PHP container, by slug. The old site (a DDEV or Docker
+# Compose project, CRAWL_OLD_DIR) is fetched from inside its web container, by default by page uid and language
 # uid, so that both sites serve the same page for the same uid whatever their URLs are.
 # CRAWL_OLD_BY=slug fetches the old site by the same slug as the new one instead: it also tests
 # that the old URLs still exist, and needs an old site with slugs (TYPO3 9.5 or later).
@@ -91,7 +91,23 @@ if [ "$which" = old ] || [ "$which" = both ]; then
     step "Downloading the old site"
     require_old_site
     old_dir="$(cd "$CRAWL_OLD_DIR" && pwd)"
-    host="$(ddev_host "$old_dir")"
+    # The old site is a DDEV project when its folder has a .ddev/config.yaml, otherwise a Docker
+    # Compose project whose service CRAWL_OLD_SERVICE runs PHP and can reach the web server at
+    # CRAWL_OLD_BASE.
+    : "${CRAWL_OLD_SERVICE:=web}"
+    : "${CRAWL_OLD_BASE:=http://localhost}"
+    : "${CRAWL_OLD_HOST:=\$TM_BASE_DOMAIN}"
+    if [ -r "$old_dir/.ddev/config.yaml" ]; then
+        host="$(ddev_host "$old_dir")"
+        old_exec() { (cd "$old_dir" && ddev exec -s web "$1"); }
+        old_env="BASE=http://localhost HOST=$host"
+    else
+        [ -n "$(cd "$old_dir" && env -i PATH="$PATH" HOME="$HOME" docker-compose ps -q --status running "$CRAWL_OLD_SERVICE" 2>/dev/null)" ] \
+            || fail "the old site is not running: (cd $CRAWL_OLD_DIR && docker-compose up -d)"
+        # lib.sh exported this project's .env: start from an empty environment so the old site reads its own.
+        old_exec() { (cd "$old_dir" && env -i PATH="$PATH" HOME="$HOME" docker-compose exec -T -u "$MIGRATION_PHP_USER" "$CRAWL_OLD_SERVICE" sh -c "$1"); }
+        old_env="BASE=$CRAWL_OLD_BASE HOST=$CRAWL_OLD_HOST"
+    fi
     # shellcheck disable=SC2059
     while IFS=$'\t' read -r uid lang path; do
         if [ "$CRAWL_OLD_BY" = slug ]; then
@@ -100,8 +116,8 @@ if [ "$which" = old ] || [ "$which" = both ]; then
             printf "%s %s $CRAWL_OLD_PATH\n" "$uid" "$lang" "$uid" "$lang"
         fi
     done < "$out/urls.tsv" \
-        | (cd "$old_dir" && ddev exec -s web "export JOBS=$CRAWL_JOBS TIMEOUT=$CRAWL_TIMEOUT BASE=http://localhost HOST=$host; $fetch")
-    (cd "$old_dir" && ddev exec -s web tar -C /tmp/crawl -cf - .) | tar -C "$out/old" -xf -
+        | old_exec "export JOBS=$CRAWL_JOBS TIMEOUT=$CRAWL_TIMEOUT $old_env; $fetch"
+    old_exec "tar -C /tmp/crawl -cf - ." | tar -C "$out/old" -xf -
 fi
 
 step "Done: $out"

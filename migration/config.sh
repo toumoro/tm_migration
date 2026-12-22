@@ -36,14 +36,17 @@ MIGRATION_POST_COMMANDS=()
 # MIGRATION_MANAGE_PACKAGE=0
 
 # --- tools/crawl.sh ----------------------------------------------------------------------
-# Root page of the tree to compare.
-CRAWL_ROOT_PAGE=1
+# Root page of the tree to compare. Both settings keep a value given on the command line, so a
+# project with several sites runs the crawl once per site:
+#   CRAWL_ROOT_PAGE=25 CRAWL_LANGUAGES="0:/intranet" migration/tools/crawl.sh var/crawl/run1-intranet
+: "${CRAWL_ROOT_PAGE:=1}"
 
 # Languages to compare: "<language uid>:<URL prefix on the new site>", space separated.
-CRAWL_LANGUAGES="0:"
-# CRAWL_LANGUAGES="0: 1:/en"
+: "${CRAWL_LANGUAGES:=0:}"
+# : "${CRAWL_LANGUAGES:=0: 1:/en}"
 
-# Old site: a DDEV project checked out on this machine, fetched from inside its web container.
+# Old site: a DDEV or Docker Compose project checked out on this machine, fetched from inside
+# its web container. It is a DDEV project when the folder has a .ddev/config.yaml.
 # REQUIRED, and to be given by the person responsible for the project: rehearse.sh and
 # tools/crawl.sh refuse to run while it is empty. An agent must ask for it, not guess it.
 CRAWL_OLD_DIR=
@@ -53,6 +56,11 @@ CRAWL_OLD_DIR=
 # slug: fetch it by the same path as the new site. Needs slugs on the old site (TYPO3 9.5+)
 # and the same language prefixes. A page whose URL changed then shows as a status difference.
 # CRAWL_OLD_BY=uid
+# Old site under Docker Compose: service to run curl in, URL of its web server as seen from that
+# service, and Host header (single quotes: it is expanded inside the container).
+# CRAWL_OLD_SERVICE=web
+# CRAWL_OLD_BASE=http://localhost
+# CRAWL_OLD_HOST='$TM_BASE_DOMAIN'
 
 # New site under Docker Compose: URL of the web server as seen from the PHP container, and the
 # Host header to send (single quotes: it is expanded inside the container).
