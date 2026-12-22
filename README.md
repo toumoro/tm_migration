@@ -139,14 +139,28 @@ vendor/bin/typo3 tmupgrade:seperate-syshistory-from-syslog -d [JOURS] -l [LIMITE
 
 ---
 
-## Script pour exécuter toutes les étapes :
+## Scripts de migration :
 
-- Utilisez ce script pour re-simuler les étapes de migration ou pour le jour du déploiement en production.
+Le dossier `migration/` copié à l'étape 4 rejoue toute la migration à partir d'un export de
+l'ancien site, la vérifie et compare le résultat avec l'ancien site. La démarche complète est
+décrite dans [MIGRATION.md](MIGRATION.md) (en anglais).
 
 ```bash
-chmod +x migration/run.sh
+# Répétition complète en développement : import, migration, vérifications
+migration/rehearse.sh ../ancien-site/export.sql
+
+# Migration seule (export déjà importé, ou jour du déploiement en production)
 migration/run.sh
+migration/verify.sh
+
+# Comparaison page par page avec l'ancien site
+migration/tools/crawl.sh var/crawl/essai
+migration/tools/crawl-compare.py var/crawl/essai
 ```
+
+- Les réglages propres au projet sont dans `migration/config.sh`.
+- `run.sh` s'arrête à la première étape en échec ; `MIGRATION_FROM_STEP=4 migration/run.sh` reprend à une étape.
+- Pour installer puis retirer le paquet pendant l'exécution, comme le faisait l'ancien script : `MIGRATION_MANAGE_PACKAGE=1`.
 
 EN
 ---
@@ -286,11 +300,25 @@ vendor/bin/typo3 tmupgrade:sepearate-syshistory-from-syslog -d [DAYS] -l [LIMIT]
 
 ---
 
-## Run All Steps Script:
+## Migration scripts:
 
-- Use this script to re-simulate migration steps or for the day of production deployment.
+The `migration/` folder copied at step 4 replays the whole migration from a dump of the old
+site, verifies it and compares the result with the old site. The complete process is described
+in [MIGRATION.md](MIGRATION.md).
 
 ```bash
-chmod +x migration/run.sh
+# Full rehearsal in development: import, migration, checks
+migration/rehearse.sh ../old-site/dump.sql
+
+# Migration only (dump already imported, or production deployment day)
 migration/run.sh
+migration/verify.sh
+
+# Page-by-page comparison with the old site
+migration/tools/crawl.sh var/crawl/run1
+migration/tools/crawl-compare.py var/crawl/run1
 ```
+
+- Project settings are in `migration/config.sh`.
+- `run.sh` stops at the first failing step; `MIGRATION_FROM_STEP=4 migration/run.sh` resumes at a step.
+- To install and then remove the package during the run, as the previous script did: `MIGRATION_MANAGE_PACKAGE=1`.

@@ -1,0 +1,17 @@
+# Tables whose rows are not imported by import-db.sh (one per line). Their structure is.
+# indexed_search index: rebuilt when the migrated site is indexed.
+index_rel
+index_fulltext
+index_words
+index_phash
+index_section
+index_grlist
+index_debug
+# indexed_search statistics: a history, not an index, and often the largest tables of a dump.
+# Remove these two lines to keep the history.
+index_stat_search
+index_stat_word
+# Reference index: rebuilt by "referenceindex:update" (a step of run.sh).
+sys_refindex
+# Processed images: regenerated on demand.
+sys_file_processedfile

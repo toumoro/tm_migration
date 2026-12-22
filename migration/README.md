@@ -39,6 +39,7 @@ _Étapes à réaliser par un <u>devops</u>_
 * Exécuter le script de migration :
   ```bash
   ./migration/run.sh
+  ./migration/verify.sh
   ```
 * Garder toutes les modifications dans le script de migration et éviter toute modification manuelle directement dans le backend. Mettre à jour le script dans la branche *migration* du git. **Des modifications manuelles peuvent être nécessaires, mais doivent être utilisées seulement en dernier recours.**
 
@@ -111,6 +112,7 @@ _Steps to be performed by a <u>devops</u>_
 * Run migration shell script:
   ```bash
   ./migration/run.sh
+  ./migration/verify.sh
   ```
 * Keep all changes in the migration script and avoid any manual changes directly in the backend. Keep the migration script up to date in the *migration* branch in git. **Manual changes might be necessary, but must be used only as a last resort.**.
 

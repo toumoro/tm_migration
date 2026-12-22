@@ -1,6 +1,17 @@
 # Changelog
 All notable changes to this extension will be documented in this file.
 
+## [Unreleased]
+### Added
+- `MIGRATION.md`: the whole migration process, step by step.
+- `migration/`: `rehearse.sh`, `import-db.sh`, `verify.sh`, `checklist.sh`, `lib.sh`, `config.sh`, `CLAUDE.md`, the `after-wizards/` and `verify/` folders, `examples/`, and `tools/` (`crawl.sh`, `crawl-compare.py`, `page-diff.py`, `anonymize-dump.sh`).
+
+### Changed
+- `migration/run.sh` runs the commands in the project's container (Docker Compose or DDEV), stops at the first failing step, can resume with `MIGRATION_FROM_STEP`, and no longer installs and removes the package unless `MIGRATION_MANAGE_PACKAGE=1`.
+
+### Fixed
+- `services/configure.sh` copied the template to `migration/migration/`.
+
 ## [13.4.10] - 2025-10-21
 ### Added
 - Add functional and unit tests.
