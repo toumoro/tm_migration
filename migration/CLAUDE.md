@@ -20,7 +20,19 @@ others, two steps that are easy to skip:
   (filefill) or the real files, set `MIGRATION_FILES` in `config.sh`, and install filefill
   when that is the answer.
 
+- the browser pass (`tools/browser-check.sh <crawl folder>`): a text comparison does not see a
+  script that fails, a stylesheet that is not loaded or a block that moved. If the script says
+  the headless browser is missing, install it yourself with the two commands it prints (they
+  write outside the project) and run it again. Do not skip it and do not ask the user to
+  look at the pages instead. Before the first run, list in `browser-pages.txt` the pages with
+  behaviour (home page, sliders, accordions, calendars, search). Open the screenshots of each
+  page reported as different (`<crawl folder>/browser/<n>-old.png` and `-new.png`) before
+  deciding what it is.
+
 Run it before reporting that the migration is ready, and report its output as it is.
+
+While a rehearsal, a crawl or the browser pass runs, the site is down or slow: tell the user
+before starting one and again when the site is stable, and never start two at once.
 
 Other rules that hold throughout:
 

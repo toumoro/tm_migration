@@ -96,6 +96,12 @@ require_console() {
 }
 
 # The old site is the reference of the whole process. Its folder is asked for, never guessed.
+# Host name of the DDEV project in folder $1.
+ddev_host() {
+    (cd "$1" && ddev describe -j) \
+        | python3 -c 'import json,sys; print(json.load(sys.stdin)["raw"]["primary_url"].split("//")[1])'
+}
+
 require_old_site() {
     if [ -z "${CRAWL_OLD_DIR:-}" ]; then
         fail "CRAWL_OLD_DIR is empty in $MIGRATION_REL/config.sh. Ask the person responsible for the project where the old site's folder is (and which dump is the reference), then set it. Do not guess it."

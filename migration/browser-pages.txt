@@ -1,0 +1,6 @@
+# Pages to load in a browser on both sites, beside the automatic sample of
+# tools/browser-check.sh: one path per line, as the new site serves it, parameters included.
+# List the pages with behaviour: home page, sliders, accordions, tabs, calendars, maps, search.
+#
+# /
+# /news/detail?tx_news_pi1[news]=12

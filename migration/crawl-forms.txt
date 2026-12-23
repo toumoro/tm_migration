@@ -1,0 +1,19 @@
+# Forms that tools/crawl.sh submits on both sites, to compare the answers. One form per line:
+#
+#   <path of the page>  <text that designates the form>  [field=value ...]
+#
+# - The page is one of the crawl, by its path on the new site.
+# - The text is a part of the name of one of its fields or of its action: the first form of the
+#   page that contains it is submitted. "*" takes the first form of the page.
+# - The fields not given keep what the page shows: hidden fields and tokens, default values,
+#   selected options. Write a space in a value as "+".
+# - A line is submitted once on each site. Nothing is read from the answer but the comparison.
+#
+# A form that only reads (a search, a filter, a month of a calendar) can always be listed.
+# A form that writes really writes, on both sites: a comment is created, a mail leaves. List it
+# only when both sites run on rehearsal data and send their mail to a catcher, and put a
+# recognisable text in the values. Never list a login with a real password.
+#
+# /search                tx_solr[q]            tx_solr[q]=report
+# /documents             tx_myext_pi1[filter]  tx_myext_pi1[filter][category]=4
+# /news/detail?tx_news_pi1[news]=12 is not a page of the crawl: only pages can be listed.

@@ -1,0 +1,10 @@
+# URLs that tools/crawl.sh fetches on both sites in addition to the pages and to the links it
+# finds in them: what no link leads to. One path per line, as on the new site. When the old site
+# has another path for it, add it after a space.
+# Give the URL as a browser shows it, cHash included when the plugin needs one.
+# Do not list a URL that writes (a vote, a form submission, a logout).
+#
+# /?type=100
+# /search?tx_solr%5Bq%5D=test
+# /this-page-does-not-exist
+# /news/detail?tx_news_pi1%5Bnews%5D=12  /index.php?id=34&tx_news_pi1%5Bnews%5D=12

@@ -39,8 +39,9 @@ one command from a dump of the old site, as often as needed, until the productio
    deleting data is a decision to write down with its consequence, not a workaround.
 4. **Keep a log** of each failure met: step, message, cause, fix. The same failures come back
    on the next site.
-5. **Say what was not checked.** The crawl covers public pages; the backend, forms and
-   everything behind a login need a person.
+5. **Say what was not checked.** The crawl covers public pages and a sample of the views of
+   their plugins; it submits no form. The backend, forms and everything behind a login need a
+   person. `crawl-compare.py` and `checklist.sh` list what the crawl could not test.
 
 ### Questions to ask before starting
 
@@ -93,8 +94,11 @@ project then owns it and commits it.
 | `after-updateschema/*.sql` | SQL run after the schema update |
 | `after-wizards/*.sql` | SQL run after the upgrade wizards |
 | `verify.sh`, `verify/*.sql` | checks: each query lists faulty rows and must return nothing |
-| `tools/crawl.sh` | downloads every page of the new and the old site |
-| `tools/crawl-compare.py` | compares them and groups the differences |
+| `tools/crawl.sh` | downloads every page of the new and the old site, then a sample of the links with parameters found in them |
+| `tools/crawl-harvest.py` | called by `crawl.sh`: picks those links, and the scripts, stylesheets and images to request |
+| `crawl-urls.txt` | URLs to compare that no link leads to: a feed, a search with a query, a 404 |
+| `crawl-forms.txt` | Forms to submit on both sites and compare: a search, a filter, a calendar month |
+| `tools/crawl-compare.py` | compares them, groups the differences, and lists what was not tested |
 | `tools/page-diff.py` | shows what differs on one page |
 | `tools/anonymize-dump.sh` | anonymises a dump with the rules of the database export workflow |
 | `examples/` | optional scripts to copy and adapt |
@@ -341,13 +345,105 @@ Then:
 - The comparison covers: HTTP status, error messages, title, text of the main content, number
   of images and links. Main content is what lies between the `TYPO3SEARCH_begin` and
   `TYPO3SEARCH_end` comments; set other delimiters in `config.sh` for a site without them.
-- `report.tsv` holds one line per page. The exit code is 1 when a page of the new site shows
-  an error the old site does not.
+- `report.tsv` holds one line per page or followed URL. The exit code is 1 when a page of the
+  new site shows an error the old site does not, when a script or a stylesheet of the new site
+  is missing, or when the new site logged an exception during the crawl.
 
-Afterwards, read `var/log/typo3_*.log` of the new site.
+### Plugins: the second pass
 
-Not covered, to check by hand: the backend (login, page module, containers, RTE, permissions
-of groups, file mounts), forms, the search result page, redirects, scheduler tasks, pages
+The list of pages comes from the `pages` table, so a plugin is only seen in its default view:
+the news list, not a news item; the first page of a list, not the second. A site can compare
+as identical while every detail view throws an exception. The second pass closes that gap:
+
+- `crawl-harvest.py` reads the main content of the downloaded pages, on both sites, and keeps
+  the internal links that lead to another view of a plugin. Two kinds: links that carry
+  parameters (`?tx_news_pi1[news]=12`), and links without any whose path continues the path
+  of a page and is not itself a page (`/news/detail/a-title` under the page `/news/detail`),
+  which is what a route enhancer produces. The second kind is grouped as `(path) <page>`.
+- A link of the old site and one of the new site are the same when they are on the same page
+  with the same parameters, `cHash` aside, or the same path. Failing that, when they have the
+  same link text on that page: an old site without route enhancers links a news item by
+  parameters where the new one has a path, and the two are still compared with each other.
+- It keeps a sample: 5 links per shape (plugin and parameter names, or page and number of path
+  segments added, whatever the values), 30 per
+  plugin, 300 in all, the same ones at each run. 1,500 news items cost 5 requests.
+- **It cannot loop or wander**: the links are read from the pages of the first pass only, never
+  from a followed URL, and the list (`follow.tsv`) is written before anything is downloaded.
+  Search, facets, login and `eID` parameters are never followed (`CRAWL_FOLLOW_DENY`).
+- What no link leads to goes in `migration/crawl-urls.txt`, one path per line: a feed
+  (`/?type=100`), the search page with a query, a path that must answer 404. Give the full
+  URL, `cHash` included when the plugin needs one. Never list a URL that writes.
+
+`crawl-compare.py` then prints, after the differences:
+
+- **Plugin coverage** (`coverage.tsv`): each content type in use that is not a plain content
+  element, and how many links and forms were found on its pages. "default view only" means the
+  crawl saw nothing else of it: when the plugin has other views, list one URL of each in
+  `crawl-urls.txt`.
+- **Forms** (`forms.tsv`): method, parameters and fields of every form are compared between
+  the sites. A form is submitted only when `migration/crawl-forms.txt` lists it: the page, a
+  text that designates the form, the values to fill in. The request is built from the page of
+  each site, with its own hidden fields and tokens, sent once, redirects followed, and the two
+  answers are compared like pages. List every form that only reads: a search with a query, a
+  filter, a month of a calendar. A form that writes really writes on both sites: list it only
+  on rehearsal data with a mail catcher, otherwise test it by hand. The forms left unlisted
+  stay in `forms.tsv` and the checklist names them.
+- **Assets**: scripts, stylesheets and images of the new site that do not answer 200. A page
+  compares as identical with a script missing.
+- **The TYPO3 log** of the new site during the crawl (`log-new.txt`). `crawl.sh` flushes the
+  caches first, so that every page is really rendered. Read the errors too: "Could not add
+  resource hash" is a file that TypoScript loads and that no longer exists.
+
+### What "identical" means, and what it does not
+
+The crawl compares, for each URL, the status, the text of the main content, the number of
+images and the number of links. "Identical" says nothing else. It does not see:
+
+- **most attributes**: only those of links (`target`, `rel`, `class`, a `title`) and of images
+  (`class`, `loading`, an `alt`, the size) are compared, on the whole page. They give the
+  categories "same text, different attributes" and "different image sizes", and a list of the
+  attributes that differ with the number of URLs: one line there is often one cause, for
+  example a default of TypoScript that the new version no longer sets
+- **the text outside the main content**: the header, the menus, the footer
+- **the rendering**: a stylesheet that loads but no longer applies, a slider that does not
+  start, a block that sits somewhere else. The asset check only says that each script and
+  stylesheet answers 200
+- **what JavaScript does**: a carousel, an accordion, an autocomplete, a call to an AJAX
+  endpoint that no link or form of the page leads to
+
+So a clean report is not the end. Before the site goes to anyone for review:
+
+1. **Open the pages with behaviour in a browser, on both sites, side by side**: the home page,
+1. **Run the browser pass**: `migration/tools/browser-check.sh var/crawl/<name>`, after the crawl
+   and while nothing else runs on the sites. It loads a sample of pages on both sites in a
+   headless Chromium (the pages of `migration/browser-pages.txt`, one page per content type,
+   then a regular sample, 40 by default) and reports, page by page, what only the new site
+   has: script errors, requests that fail, blocks whose position, width, visibility,
+   background or font size differ. It keeps a screenshot of each page on each site in
+   `var/crawl/<name>/browser/`, and `checklist.sh` requires it.
+   - List in `browser-pages.txt` the pages with behaviour: the home page, every page with a
+     slider, tabs, an accordion, a calendar or a map, the search page.
+   - It needs Node and a Chromium on the machine, not in the project. When they are missing
+     the script prints the two commands that install them under `~/.cache`. An agent runs
+     them itself.
+   - The browser runs on the machine and reaches each site at the address of its web
+     container, with the site's host name. Where containers have no reachable address (Docker
+     Desktop), give the URLs with `BROWSER_NEW_URL` and `BROWSER_OLD_URL` (see `config.sh`).
+   - Limits: it does not click, so a slider that renders but does not move, or a tab that
+     does not open, is not seen. It compares the structure of the page down to six levels,
+     not every element of the text. Look at the screenshots of the pages with behaviour.
+   the addresses that always differ are neutralised (`cHash`, processed image names,
+   timestamps of assets). This is where lost attributes show.
+3. **Write down what was looked at and how**, page by page. "Not looked at" is an answer;
+   "identical" for something the crawl cannot see is not.
+
+Do not judge the site, and ask nobody to, while a rehearsal, a crawl or a cache flush runs on
+it: a page loaded at that moment can come without its styles or half rendered, and looks like
+a bug that is gone at the next reload. Say when the site is being worked on and when it is
+stable again.
+
+Also not covered, to check by hand: the backend (login, page module, containers, RTE,
+permissions of groups, file mounts), forms that write, redirects, scheduler tasks, pages
 behind a frontend login.
 
 ## 9. Fix and loop
@@ -423,6 +519,18 @@ which way the project goes and set `MIGRATION_FILES` in `migration/config.sh`:
   is a change to the old site, so it is the project owner's decision. With the same
   configuration on both sites the image counts compare equal.
 
+  What placeholders cannot tell, and what to conclude from it:
+  - A file that code refers to by its path, without a `sys_file` reference (an icon chosen in
+    PHP, an image address written in the content), gets a placeholder on one site and not on
+    the other, depending on what was requested first. An image present on one side only is
+    then no finding either way.
+  - `imagebuilder` limits the width of a placeholder to 2000 px and keeps the height: an
+    original of 4026 x 1717 becomes 2000 x 1717, and every image derived from it has the wrong
+    proportions. A slide at half its width is the placeholder, not the migration.
+  - So a difference in the presence, the size or the proportions of an image is **undecided**
+    with placeholders, not accepted and not a bug. List these pages and look at them again on
+    the rehearsal with the real files, which is needed before production anyway.
+
 ### Definition of done
 
 ```sh
@@ -475,6 +583,25 @@ Prerequisites to settle beforehand:
   (`[PIDinRootline = …]`, `[globalVar = …]`) that have matched nothing since TYPO3 10 into
   ones that match. When the site must render as before, keep only the changes a rule made
   and leave such conditions alone.
+- **A column that becomes unsigned loses its negative values.** The schema update of TYPO3 13
+  and 14 makes `tt_content.colPos` and `pages.pid` unsigned, and MySQL outside strict mode turns
+  `-1` into `0` without an error: content of a removed grid extension (colPos -1, -2) appears in
+  the main column, old workspace versions (pid -1) become root pages. Before the first
+  rehearsal, list the columns that are signed on the old site and unsigned on the new one and
+  look for negative values in the old database. Move them in `before-updateschema/`.
+- **A class called from TypoScript that becomes a public service is shared.** TYPO3 12 created
+  one instance per `userFunc` call. Once the class is a service, `makeInstance()` returns the
+  same instance for the whole request, and what one call left in its properties changes the
+  next one. Declare such a class `shared: false`, or reset its state at the start of the method.
+- **TYPO3 13: `lib.parseFunc` and `lib.parseFunc_RTE` have no default `allowTags`.** A site that
+  only adds tags (`allowTags := addToList(iframe)`) ends up with that addition as the whole
+  list, and every other tag is shown as text. The reverse also changed: a parseFunc with
+  `allowTags` and no `denyTags` let every tag through before, and now lets only the list
+  through. Set the old default list (constant `styles.content.allowTags` of the old version)
+  before the additions.
+- **An extension's public files can disappear between versions** (a jQuery copy, an icon) while
+  TypoScript in the database still loads them: the page renders, the script is just missing.
+  Look for "Could not add resource hash" in `var/log/typo3_*.log` after the crawl.
 - **TYPO3 14: a method called from TypoScript** (`userFunc`, `preUserFunc`, `postUserFunc`)
   must carry `#[\TYPO3\CMS\Core\Attribute\AsAllowedCallable]`, and `$GLOBALS['TSFE']` and the
   core `AbstractPlugin` are gone. Rector does not port these.
@@ -496,6 +623,22 @@ Prerequisites to settle beforehand:
   `PURGE BINARY LOGS BEFORE NOW() + INTERVAL 1 DAY` frees the space.
 - **Placeholder files** (filefill and the like) make the new site differ from an old site
   that has no files. Turn them off for a comparison crawl.
+- **External links of the content lose `target="_blank"`** (TYPO3 14, same removal as the
+  default `allowTags`). Up to TYPO3 13, fluid_styled_content gave the `<a>` tags of
+  `lib.parseFunc` the target of external links (constant `styles.content.links.extTarget`,
+  `_blank` by default). TYPO3 14 no longer sets it: every external link written in a rich text
+  opens in the same tab and loses `rel="noreferrer"`. The text is the same, so only the
+  attribute comparison shows it. To keep the old behaviour:
+  ```typoscript
+  lib.parseFunc.tags.a.typolink {
+      extTarget.ifEmpty = _blank
+      extTarget.override.data = parameters:target
+  }
+  lib.parseFunc_RTE.tags.a.typolink {
+      extTarget.ifEmpty = _blank
+      extTarget.override.data = parameters:target
+  }
+  ```
 
 ## 13. Checklist
 
@@ -505,8 +648,9 @@ Prerequisites to settle beforehand:
 4. Site package built; nothing of the rendering left in `fileadmin` or `sys_template`.
 5. `tm_migration` settings and `migration/config.sh` filled in.
 6. `./migration/rehearse.sh <dump>` passes from a fresh import.
-7. Crawl compared; every remaining difference explained.
-8. TYPO3 log read after the crawl.
+7. Crawl compared, followed URLs included; every remaining difference explained. Each plugin
+   seen in its default view only, and each form, tested by hand or listed as not checked.
+8. No exception in the TYPO3 log during the crawl, no script or stylesheet missing.
 9. Anonymised dump produced; rehearsal passes from it. Files decision set (`MIGRATION_FILES`).
 10. What was not checked is written down.
 11. `migration/README.md` completed for the production day.

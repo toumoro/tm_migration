@@ -67,6 +67,27 @@ CRAWL_OLD_DIR=
 # CRAWL_NEW_BASE=http://apache
 # CRAWL_NEW_HOST='$TM_BASE_DOMAIN'
 
+# Second pass: follow a bounded sample of the links with parameters found in the pages (a news
+# item, an archive, a category), to compare the views of a plugin that no page stands for.
+# One hop only, and the list is fixed before it is downloaded: see tools/crawl-harvest.py.
+# URLs that no link leads to (a feed, a search with a query, a 404) go in migration/crawl-urls.txt.
+# Forms to submit on both sites (a search, a filter, a calendar) go in migration/crawl-forms.txt.
+# CRAWL_FOLLOW=1
+# Links kept per shape (plugin + parameter names), per plugin, and in all.
+# CRAWL_FOLLOW_PER_SHAPE=5
+# CRAWL_FOLLOW_PER_PLUGIN=30
+# CRAWL_FOLLOW_MAX=300
+# Regular expression on parameter names: a link that carries one is never followed. Keep search,
+# facets and anything that writes or logs in out of the crawl.
+# CRAWL_FOLLOW_DENY='^(tx_solr|tx_indexedsearch|tx_kesearch|q$|eID$|logintype$|no_cache$|tx_felogin|token$|__)'
+# Hosts whose absolute links count as internal (relative links always do), space separated.
+# CRAWL_FOLLOW_HOSTS='www.example.org'
+# 0 = do not flush the caches of the new site before the crawl (cached pages are not rendered,
+# so their errors do not reach the log).
+# CRAWL_FLUSH_CACHE=1
+# Scripts, stylesheets and images of the new site requested once each, at most.
+# CRAWL_ASSETS_MAX=1500
+
 # --- tools/crawl-compare.py --------------------------------------------------------------
 # HTML comments that delimit the main content of a page. Only that part is compared, so that
 # header and footer differences do not hide content differences.
@@ -74,3 +95,16 @@ CRAWL_OLD_DIR=
 # CRAWL_CONTENT_END=TYPO3SEARCH_end
 # Extra strings that mark a page as broken, separated by "|".
 # CRAWL_ERROR_MARKERS='plugin.tt_news ERROR|has no rendering definition'
+
+# --- Browser pass (tools/browser-check.sh) ---------------------------------------------------
+# Folder holding node_modules/playwright-core, installed once outside the project.
+# BROWSER_DIR="$HOME/.cache/tm-migration-browser"
+# Number of pages loaded in the browser on each site.
+# BROWSER_PAGES_MAX=40
+# Requests whose failure is not reported (regular expression). The default leaves out the
+# files, which placeholders make differ.
+# BROWSER_IGNORE_REQUESTS='fileadmin/|_processed_/'
+# Only when the sites cannot be reached at the address of their container (Docker Desktop on
+# macOS or Windows): the URL the browser opens, and an empty address.
+# BROWSER_NEW_URL=https://new.example.test  BROWSER_NEW_IP=
+# BROWSER_OLD_URL=https://old.example.test  BROWSER_OLD_IP=

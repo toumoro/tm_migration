@@ -74,13 +74,58 @@ case "$MIGRATION_FILES" in
 esac
 
 # 5. Comparison with the old site
+check() { echo "CHECK   $*"; }
 report="$(ls -t var/crawl/*/report.tsv 2>/dev/null | head -n 1)"
 if [ -z "$report" ]; then
     todo "no comparison: migration/tools/crawl.sh var/crawl/<name>, then tools/crawl-compare.py"
-elif grep -q 'NEW SITE: error' "$report"; then
-    todo "comparison: $(grep -c 'NEW SITE: error' "$report") page(s) of the new site in error ($report)"
 else
-    ok "comparison without error on the new site: $report"
+    crawl="$(dirname "$report")"
+    finding() { sed -n "s/^$1=//p" "$crawl/findings.txt" 2>/dev/null; }
+    if grep -q 'NEW SITE: error' "$report"; then
+        todo "comparison: $(grep -c 'NEW SITE: error' "$report") page(s) or followed URL(s) of the new site in error ($report)"
+    else
+        ok "comparison without error on the new site: $report"
+    fi
+    # Browser pass: what a text comparison cannot see.
+    browser() { sed -n "s/^browser_$1=//p" "$crawl/browser-findings.txt" 2>/dev/null; }
+    if [ ! -r "$crawl/browser-findings.txt" ]; then
+        todo "browser pass: not run on $crawl (migration/tools/browser-check.sh $crawl)"
+    elif [ "$(browser script_errors)" != 0 ] || [ "$(browser failed_requests)" != 0 ]; then
+        todo "browser pass: $(browser script_errors) script error(s) and $(browser failed_requests) failed request(s) that only the new site has ($crawl/browser.tsv)"
+    else
+        ok "browser pass: $(browser pages) page(s), no script error nor failed request that only the new site has"
+        [ "$(browser layout)" = 0 ] || check "browser pass: $(browser layout) page(s) with blocks that differ in position, size, colour or font: compare the screenshots in $crawl/browser/"
+    fi
+    if [ ! -r "$crawl/findings.txt" ]; then
+        todo "comparison made with an older crawl-compare.py: run migration/tools/crawl-compare.py $crawl again"
+    else
+        # Plugins: the pages table only leads to their default view.
+        if [ "$(finding second_pass)" = 1 ]; then
+            ok "plugin views: links with parameters were followed ($crawl/follow.tsv)"
+        else
+            todo "plugin views: no second pass in $crawl (CRAWL_FOLLOW=1, then crawl.sh again)"
+        fi
+        if [ "$(finding missing_assets)" = 0 ]; then
+            ok "scripts and stylesheets of the new site all answer"
+        else
+            todo "$(finding missing_assets) script(s) or stylesheet(s) of the new site do not answer 200 (crawl-compare.py $crawl)"
+        fi
+        if [ "$(finding log_exceptions)" = 0 ]; then
+            ok "no exception in the TYPO3 log during the crawl"
+        else
+            todo "$(finding log_exceptions) exception(s) logged by the new site during the crawl ($crawl/log-new.txt)"
+        fi
+    fi
+    # Not failures: what the crawl cannot test. To be tested by hand, and said in the report.
+    if [ -r "$crawl/coverage.tsv" ]; then
+        while IFS=$'\t' read -r ctype elements pages _ _ _ verdict; do
+            [ "$verdict" = ok ] || [ "$ctype" = content_type ] \
+                || check "plugin $ctype ($elements element(s), $pages page(s)): $verdict. Other views go in migration/crawl-urls.txt"
+        done < "$crawl/coverage.tsv"
+    fi
+    if [ -r "$crawl/forms.tsv" ] && [ "$(wc -l < "$crawl/forms.tsv")" -gt 1 ]; then
+        check "$(( $(wc -l < "$crawl/forms.tsv") - 1 )) form(s) were not submitted: list them in migration/crawl-forms.txt or test them by hand on both sites ($crawl/forms.tsv)"
+    fi
 fi
 
 echo

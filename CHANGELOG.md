@@ -3,10 +3,17 @@ All notable changes to this extension will be documented in this file.
 
 ## [Unreleased]
 ### Added
+- `migration/tools/browser-check.sh` (with `browser-check.cjs`, `migration/browser-pages.txt`): loads a sample of pages of both sites in a headless Chromium and reports the script errors, failed requests and block differences that only the new site has, with a screenshot of each page. Required by `checklist.sh`. `migration/CLAUDE.md` tells an agent to install the browser and run it.
 - `MIGRATION.md`: the whole migration process, step by step.
 - `migration/`: `rehearse.sh`, `import-db.sh`, `verify.sh`, `checklist.sh`, `lib.sh`, `config.sh`, `CLAUDE.md`, the `after-wizards/` and `verify/` folders, `examples/`, and `tools/` (`crawl.sh`, `crawl-compare.py`, `page-diff.py`, `anonymize-dump.sh`).
 
 ### Changed
+- `MIGRATION.md`: what an "identical" page of the crawl does not prove (attributes, rendering, JavaScript, what is outside the main content), the browser pass to do before a review, not to judge a site while a rehearsal or a crawl runs on it, and what placeholder files cannot tell.
+- `tools/crawl-compare.py` compares the attributes of links (`target`, `rel`, `class`, `title`) and of images (`class`, `loading`, `alt`, size) on the whole page: two new categories, and a list of the attributes that differ with the number of URLs.
+- `migration/crawl-forms.txt` lists forms that `tools/crawl.sh` submits on both sites, with the hidden fields and tokens of each page, to compare the answers (a search, a filter, a calendar). Only listed forms are submitted, once each; the others are reported as not submitted.
+- `migration/tools/crawl.sh` has a second pass: a bounded sample of the links to plugin views found in the pages (a news item, an archive, a category), with parameters or as a routed path (`/news/detail/a-title`), and the URLs of `migration/crawl-urls.txt` are downloaded on both sites and compared. One hop only, list fixed before the download, search and login parameters excluded (`tools/crawl-harvest.py`, `CRAWL_FOLLOW*` in `config.sh`). It also flushes the caches of the new site first, requests each script, stylesheet and image once, and keeps what the crawl added to the TYPO3 log.
+- `migration/tools/crawl-compare.py` compares the forms of each page (never submitted) and reports plugin coverage (`coverage.tsv`), forms to test by hand (`forms.tsv`), assets that do not answer 200 and the log of the new site. Exit code 1 also for a missing script or stylesheet and for a logged exception.
+- `migration/checklist.sh` requires the second pass, no missing script or stylesheet and no exception logged during the crawl, and prints the plugins and forms left to test by hand.
 - `migration/tools/crawl.sh` fetches an old site that runs under Docker Compose as well as under DDEV (`CRAWL_OLD_SERVICE`, `CRAWL_OLD_BASE`, `CRAWL_OLD_HOST`).
 - `migration/config.sh`: `CRAWL_ROOT_PAGE` and `CRAWL_LANGUAGES` keep a value given on the command line, to crawl a project with several sites.
 - `MIGRATION.md`: filefill configuration, several sites, old site under Docker Compose, and the traps met on a 12.4 to 14.3 migration.
